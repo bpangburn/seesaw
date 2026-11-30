@@ -427,19 +427,14 @@ rows.
    * no value in the map gets its default value, if it has one.
    *
    * <p>
-   * An {@link SsDataGridHandler} is required, see
-   * {@link #setSsDataGridHandler }; without one this is an internal
-   * error, which is reported, and no row is inserted.
+   * An {@link SsDataGridHandler} is optional, see
+   * {@link #setSsDataGridHandler }. A handler may be needed to re-execute
+   * the query for RowSets that do not see their own inserts.
    *
    * @param values the value for each column, by column number;
    *               there are no null values
    */
   protected void insertRow(Map<Integer, Object> values) {
-    if (dataGridHandler == null) {
-      logger.log(ERROR, "Internal error: can not insert a row, there is no SsDataGridHandler.");
-      messageDialog("Internal error: can not insert a row;\nthere is no SsDataGridHandler.", null);
-      return;
-    }
     if (dataGridHandler != null) {
       dataGridHandler.performPreInsertOps(rowCount);
     }
