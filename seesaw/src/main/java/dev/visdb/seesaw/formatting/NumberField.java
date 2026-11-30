@@ -12,7 +12,6 @@ package dev.visdb.seesaw.formatting;
 
 import java.lang.System.Logger;
 import java.math.BigDecimal;
-import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.sql.JDBCType;
 import java.text.DecimalFormat;
@@ -339,19 +338,14 @@ public abstract class NumberField extends Field {
    * as is, the database rounds or truncates it.
    */
   private String checkFit(Object value) {
-    BigDecimal bd = toBigDecimal(value);
-    if (bd == null) {
-      fitWarning = null;
-      return null;
-    }
-    // The application's limits are for the number shown.
     Object m = getFormatParam((df) -> df.getMultiplier(), (ff) -> ff.getDisplayFormatter());
-    BigDecimal shown = m instanceof Integer mult && mult != 1
-                       ? bd.multiply(BigDecimal.valueOf(mult)) : bd;
-    String err = checkFit(shown, getAppIntegerDigits(), getAppFractionDigits());
-    if (err == null)
-      err = checkFit(bd, columnIntegerDigits, null);
-    String warning = err == null ? checkFit(bd, null, columnFractionDigits) : null;
+    NumberDigitValidation.Result result = NumberDigitValidation.validate(value,
+        m instanceof Integer mult ? mult : 1,
+        getAppIntegerDigits(), getAppFractionDigits(),
+        columnIntegerDigits, columnFractionDigits);
+    BigDecimal bd = result.value();
+    String err = result.error();
+    String warning = result.warning();
     String key = warning != null ? bd.toPlainString() + ": " + warning : null;
     if (key != null && !key.equals(fitWarning))
       logFitWarning(bd, warning);
@@ -373,31 +367,6 @@ public abstract class NumberField extends Field {
         getColumnName(), value.toPlainString(), warning));
   }
 
-  private static String checkFit(BigDecimal bd, Integer integerDigits,
-                                 Integer fractionDigits) {
-    BigDecimal stripped = bd.stripTrailingZeros();
-    int fd = Math.max(0, stripped.scale());
-    int id = stripped.signum() == 0 ? 0 : Math.max(0, stripped.precision() - stripped.scale());
-    if (integerDigits != null && id > integerDigits)
-      return sf("%d digits before the decimal point, at most %d", id, integerDigits);
-    if (fractionDigits != null && fd > fractionDigits)
-      return sf("%d digits after the decimal point, at most %d", fd, fractionDigits);
-    return null;
-  }
-
-  private static BigDecimal toBigDecimal(Object value) {
-    return switch (value) {
-      case BigDecimal bd -> bd;
-      case BigInteger bi -> new BigDecimal(bi);
-      case Long l -> BigDecimal.valueOf(l);
-      case Integer i -> BigDecimal.valueOf(i);
-      case Short s -> BigDecimal.valueOf(s);
-      case Byte b -> BigDecimal.valueOf(b);
-      case Double d when Double.isFinite(d) -> new BigDecimal(d.toString());
-      case Float f when Float.isFinite(f) -> new BigDecimal(f.toString());
-      case null, default -> null;
-    };
-  }
 
   /**
    * Sets the number of digits needed for integer part of the number.
